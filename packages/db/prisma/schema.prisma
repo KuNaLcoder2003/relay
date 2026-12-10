@@ -1,0 +1,80 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Roles {
+  OWNER
+  TEAM_MEMBER
+}
+
+enum Steps {
+  SUBMITTED
+  UNDER_REVIEW
+  COMPLETED
+  FAILED
+}
+
+model Users {
+  id String @id @default(uuid())
+  role Roles
+  email String @unique
+  password String
+  name String
+  mobileNumber String @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  organization Organization[]
+  teams Teams[]
+  sessions Sessions[]
+}
+
+
+model Organization {
+  id String @id @default(uuid())
+  organizationName String
+  ownerId String @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  onBoardingSteps Steps
+  owner Users? @relation(fields: [ownerId] , references: [id])
+  teams Teams[]
+}
+
+model Teams {
+  id String @id @default(uuid())
+  teamName String
+  organizationId String
+  userId String
+  user Users @relation(references: [id] , fields: [userId])
+  orgianization Organization @relation(fields: [organizationId] , references: [id])
+  keys TeamKeys?
+}
+
+model TeamKeys {
+  id String @id @default(uuid())
+  generatedKey String @unique
+  teamId String @unique
+  team Teams? @relation(fields: [teamId] , references: [id])
+}
+
+
+model Sessions {
+  id String @id @default(cuid())
+  userId String
+  tokenHash String // refresh token
+  revokedAT DateTime?
+  previousTokenHash String? // for reuse detection
+  expiresAt DateTime
+  user Users @relation(fields: [userId] , references: [id])
+  startedAt DateTime @default(now())
+  createdAt DateTime 
+}
