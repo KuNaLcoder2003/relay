@@ -48,7 +48,7 @@ model Teams {
   organization   Organization  @relation(fields: [organizationId], references: [id])
   members        TeamMembers[]
   invitations    Invitations[]
-
+  verified       Boolean @default(false)
   @@unique([id, organizationId])
 }
 
