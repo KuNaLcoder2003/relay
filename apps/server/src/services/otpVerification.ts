@@ -6,10 +6,10 @@ import bcrypt from "bcrypt"
 
 const redisClient = await getRedisClient()
 
-export const verifyOtp = async (req: express.Request, res: express.Response) => {
+export const verifyOtp = async (req: express.Request, res: express.Response, key: string) => {
     const otp = req.query.otp as string
-    const organizationId = req.params.organizationId as string;
-    if (!organizationId) {
+
+    if (!key) {
         res.status(402).json({
             message: "Invalid request",
             valid: false
@@ -23,7 +23,7 @@ export const verifyOtp = async (req: express.Request, res: express.Response) => 
         })
         return
     }
-    const redisKey = await redisClient.get(organizationId)
+    const redisKey = await redisClient.get(key)
     if (!redisKey) {
         res.status(402).json({
             message: "OTP has expired",
@@ -39,5 +39,5 @@ export const verifyOtp = async (req: express.Request, res: express.Response) => 
         })
         return
     }
-    await redisClient.del(organizationId)
+    await redisClient.del(key)
 }
