@@ -52,7 +52,7 @@ authRouter.post('/signup', signupRateLimiter, async (req: express.Request, res: 
             return
         }
         // create access token
-        const accessToken = jwt.sign({ userId: response.user.id, sessionId: session.session.id, role: response.user.role, email: response.user.email }, JWT_SECRET, { expiresIn: 15 });
+        const accessToken = jwt.sign({ userId: response.user.id, sessionId: session.session.id, role: response.user.role, email: response.user.email }, JWT_SECRET, { expiresIn: 15 * 60 * 1000 });
 
         // set cookies
 
@@ -197,18 +197,18 @@ authRouter.post('/logout', authMiddleware, async (req: express.Request, res: exp
     }
 })
 
-authRouter.post('/refresh', authMiddleware, async (req: express.Request, res: express.Response) => {
+authRouter.post('/refresh', async (req: express.Request, res: express.Response) => {
     try {
-        const userId = req.userId as string
-        const sessionId = req.sessionId as string;
-        if (!sessionId || !userId) {
-            console.log('Here 1')
-            res.status(401).json({
-                message: "Invalid access",
-                valid: false
-            })
-            return
-        }
+        // const userId = req.userId as string
+        // const sessionId = req.sessionId as string;
+        // if (!sessionId || !userId) {
+        //     console.log('Here 1')
+        //     res.status(401).json({
+        //         message: "Invalid access",
+        //         valid: false
+        //     })
+        //     return
+        // }
         // first find the session by refresh token hash
         const refreshToken = req.cookies.refresh
         console.log(refreshToken)
@@ -226,8 +226,7 @@ authRouter.post('/refresh', authMiddleware, async (req: express.Request, res: ex
         console.log(tokenHash)
         const sessionExists = await prisma.sessions.findFirst({
             where: {
-                userId: userId,
-                id: sessionId
+                tokenHash: tokenHash
             }
         })
 
@@ -236,16 +235,14 @@ authRouter.post('/refresh', authMiddleware, async (req: express.Request, res: ex
             const session = await prisma.sessions.findFirst({
                 where: {
                     previousTokenHash: tokenHash,
-                    userId: userId,
-                    id: sessionId
                 }
             })
             if (session) {
                 await prisma.sessions.update({
                     where: {
                         previousTokenHash: tokenHash,
-                        userId: userId,
-                        id: sessionId
+                        userId: session.userId,
+                        id: session.id
                     },
                     data: {
                         ...session,
@@ -282,8 +279,8 @@ authRouter.post('/refresh', authMiddleware, async (req: express.Request, res: ex
         await prisma.$transaction(async (tx) => {
             await tx.sessions.update({
                 where: {
-                    userId: userId,
-                    id: sessionId
+                    userId: sessionExists.userId,
+                    id: sessionExists.id
                 },
                 data: {
                     previousTokenHash: tokenHash,
@@ -292,7 +289,7 @@ authRouter.post('/refresh', authMiddleware, async (req: express.Request, res: ex
                 }
             })
         }, { maxWait: 10000, timeout: 5000 })
-        const accessToken = jwt.sign({ userId: userId, sessionId, role: req.role!, email: req.email }, JWT_SECRET, { expiresIn: 15 * 60 * 1000 });
+        const accessToken = jwt.sign({ userId: sessionExists.userId, sessionId: sessionExists.id, role: req.role!, email: req.email }, JWT_SECRET, { expiresIn: 15 * 60 * 1000 });
         res.cookie("access", accessToken, {
             httpOnly: true,
             secure: true,
