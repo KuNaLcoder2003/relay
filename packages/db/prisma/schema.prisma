@@ -23,6 +23,11 @@ enum Steps {
   FAILED
 }
 
+enum OrgRole {
+  OWNER
+  MEMBER
+}
+
 model Users {
   id String @id @default(uuid())
   role Roles
@@ -32,49 +37,85 @@ model Users {
   mobileNumber String @default("")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  organization Organization[]
-  teams Teams[]
+  memberships OrganizationMembers[]
   sessions Sessions[]
+}
+
+model Teams {
+  id             String        @id @default(uuid())
+  teamName       String
+  organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id])
+  members        TeamMembers[]
+  invitations    Invitations[]
+
+  @@unique([id, organizationId])
+}
+
+
+
+model Invitations {
+  id             String       @id @default(uuid())
+  organizationId String
+  teamId         String?
+  email          String
+  role           OrgRole      @default(MEMBER)
+  tokenHash      String       @unique
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  team           Teams?       @relation(fields: [teamId], references: [id])
+
+  @@unique([organizationId, email])
 }
 
 
 model Organization {
   id String @id @default(uuid())
   organizationName String
-  ownerId String @unique
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   onBoardingSteps Steps
-  owner Users? @relation(fields: [ownerId] , references: [id])
-  teams Teams[]
+  members     OrganizationMembers[]
+  teams       Teams[]
+  invitations Invitations[]
 }
 
-model Teams {
-  id String @id @default(uuid())
-  teamName String
+model OrganizationMembers {
+  id             String        @id @default(uuid())
   organizationId String
-  userId String
-  user Users @relation(references: [id] , fields: [userId])
-  orgianization Organization @relation(fields: [organizationId] , references: [id])
-  keys TeamKeys?
+  userId         String
+  role           OrgRole       @default(MEMBER)
+  createdAt      DateTime      @default(now())
+  organization   Organization  @relation(fields: [organizationId], references: [id])
+  user           Users         @relation(fields: [userId], references: [id])
+  teams          TeamMembers[]
+
+  @@unique([organizationId, userId])
+  @@unique([id, organizationId])
+  @@index([userId])
 }
 
-model TeamKeys {
-  id String @id @default(uuid())
-  generatedKey String @unique
-  teamId String @unique
-  team Teams? @relation(fields: [teamId] , references: [id])
-}
+model TeamMembers {
+  teamId         String
+  memberId       String
+  organizationId String
+  // the shared organizationId stops cross-org team members
+  team   Teams               @relation(fields: [teamId, organizationId], references: [id, organizationId] , onDelete: Cascade)
+  member OrganizationMembers @relation(fields: [memberId, organizationId], references: [id, organizationId] , onDelete: Cascade)
 
+  @@id([teamId, memberId])
+}
 
 model Sessions {
   id String @id @default(cuid())
   userId String
-  tokenHash String // refresh token
+  tokenHash String @unique // refresh token 
   revokedAT DateTime?
-  previousTokenHash String? // for reuse detection
+  previousTokenHash String? @unique // for reuse detection
   expiresAt DateTime
   user Users @relation(fields: [userId] , references: [id])
   startedAt DateTime @default(now())
   createdAt DateTime 
+  @@index([userId])
 }
