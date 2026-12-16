@@ -12,6 +12,7 @@ import { sendEmail } from "../lib/mail"
 import { verifyOtp } from "../services/otpVerification"
 import { roleMiddleware } from "../middlewares/roleMiddleware"
 import { createNewTeam } from "../services/teams/team.service"
+import { otpRateLimitter } from "../utils/rateLimits"
 
 const organizationRouter = express.Router()
 const JWT_SECRET = process.env.JWT_SECRET as string || "kunaldis092ue8012we"
@@ -108,7 +109,7 @@ organizationRouter.post('/newOrgnaization', authMiddleware, async (req: express.
     }
 })
 
-organizationRouter.post('/otp/verify/:organizationId', authMiddleware, async (req: express.Request, res: express.Response) => {
+organizationRouter.post('/otp/verify/:organizationId', authMiddleware, otpRateLimitter, async (req: express.Request, res: express.Response) => {
     try {
         const organizationId = req.params.organizationId as string;
         await verifyOtp(req, res, organizationId);
@@ -247,7 +248,7 @@ organizationRouter.post('/createTeam/:organizationId', authMiddleware, roleMiddl
     }
 })
 
-organizationRouter.post('/otp/verify/team/:teamId', authMiddleware, async (req: express.Request, res: express.Response) => {
+organizationRouter.post('/otp/verify/team/:teamId', authMiddleware, otpRateLimitter, async (req: express.Request, res: express.Response) => {
     try {
         const teamId = req.params.teamId as string;
         await verifyOtp(req, res, teamId);
@@ -290,6 +291,8 @@ organizationRouter.post('/createInviteLink/:organizationId', authMiddleware, rol
 
     }
 })
+
+
 
 export default organizationRouter
 
