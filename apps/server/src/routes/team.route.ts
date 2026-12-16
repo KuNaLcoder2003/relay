@@ -195,6 +195,13 @@ teamRouter.post('/acceptInvite/:teamId', async (req: express.Request, res: expre
                     acceptedAt: new Date()
                 }
             })
+            await tx.organizationMembers.create({
+                data: {
+                    organizationId: invite.organizationId,
+                    role: "MEMBER",
+                    userId: user.id
+                }
+            })
             await tx.teamMembers.create({
                 data: {
                     teamId: teamId as string,
