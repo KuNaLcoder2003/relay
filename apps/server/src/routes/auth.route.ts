@@ -162,7 +162,7 @@ authRouter.post('/signin', signinRateLimiter, async (req: express.Request, res: 
     }
 })
 
-authRouter.post('/logout', authMiddleware, async (req: express.Request, res: express.Response) => {
+authRouter.post('/logout', async (req: express.Request, res: express.Response) => {
     try {
         const userId = req.userId as string
         const sessionId = req.sessionId as string

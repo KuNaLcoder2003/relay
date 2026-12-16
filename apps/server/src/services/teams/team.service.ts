@@ -133,16 +133,19 @@ export const createNewTeam = async (organizationId: string, teamName: string) =>
 const createInvite = async (teamId: string, email: string, organizationId: string) => {
     const token = crypto.randomBytes(32).toString("hex"); // goes in the email
     const tokenHash = crypto.createHash("sha256").update(token).digest("hex"); // goes in the DB
-    return prisma.invitations.create({
-        data: {
-            teamId: teamId,
-            email: email,
-            expiresAt: new Date(Date.now() + 15 * 60 * 1000),
-            organizationId: organizationId,
-            tokenHash: tokenHash,
-            role: "MEMBER"
-        }
-    })
+    return {
+        data: await prisma.invitations.create({
+            data: {
+                teamId: teamId,
+                email: email,
+                expiresAt: new Date(Date.now() + 15 * 60 * 1000),
+                organizationId: organizationId,
+                tokenHash: tokenHash,
+                role: "MEMBER"
+            }
+        }),
+        token: token
+    }
 }
 
 const escapeHtml = (s: string) =>
@@ -175,8 +178,8 @@ export const sendBulkInvite = async (teamId: string, emails: string[], organizat
         // send email => put out email job on redis queue and then a mail service pics it up from there and sends the invite
 
         const res = await Promise.all(success.map(async (obj) => {
-            const { subject, text, html } = teamInviteEmail({ teamName, teamId, orgName, ownerName, token: obj.email })
-            return await sendEmail(obj.email, subject + teamName, text, html)
+            const { subject, text, html } = teamInviteEmail({ teamName, teamId, orgName, ownerName, token: obj.token })
+            return await sendEmail((obj.data).email, subject + teamName, text, html)
         }))
         return {
             sent: success,

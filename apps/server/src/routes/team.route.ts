@@ -154,13 +154,16 @@ teamRouter.post('/acceptInvite/:teamId', async (req: express.Request, res: expre
             return res.status(400).json({ message: "Invalid invitation" });
         }
         const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+        // console.log(tokenHash)
         const invite = await prisma.invitations.findUnique({
             where: {
                 tokenHash: tokenHash,
                 teamId: teamId as string,
             }
         })
+        console.log(invite)
         if (!invite || invite.expiresAt <= new Date()) {
+            console.log("Hereeeeeeee at the invite clause")
             res.status(403).json({
                 message: "Invite expired",
                 valid: false
@@ -179,6 +182,7 @@ teamRouter.post('/acceptInvite/:teamId', async (req: express.Request, res: expre
                 email: invite.email
             }
         })
+        console.log(user)
         if (!user) {
             res.status(400).json({
                 message: "Create an account first",
@@ -195,7 +199,7 @@ teamRouter.post('/acceptInvite/:teamId', async (req: express.Request, res: expre
                     acceptedAt: new Date()
                 }
             })
-            await tx.organizationMembers.create({
+            const og = await tx.organizationMembers.create({
                 data: {
                     organizationId: invite.organizationId,
                     role: "MEMBER",
@@ -206,7 +210,7 @@ teamRouter.post('/acceptInvite/:teamId', async (req: express.Request, res: expre
                 data: {
                     teamId: teamId as string,
                     organizationId: invite.organizationId,
-                    memberId: user.id,
+                    memberId: og.id,
                 }
             })
         }, { maxWait: 5000, timeout: 5000 })
