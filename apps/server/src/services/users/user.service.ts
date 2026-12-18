@@ -66,8 +66,31 @@ export const getUserById = async (userId: string) => {
                 id: true
             }
         })
+
         if (!user) return null;
-        return user
+        const orgs = await prisma.organizationMembers.findMany({
+            where: {
+                userId: user.id
+            }
+        })
+
+        const teams = await prisma.teamMembers.findMany({
+            where: {
+                memberId: user.id,
+                organizationId: {
+                    in: orgs.map(o => o.organizationId)
+                }
+            },
+            select: {
+                team: {
+                    select: {
+                        id: true,
+                        teamName: true
+                    }
+                }
+            }
+        })
+        return { user, orgs, teams }
     } catch (error) {
         return null
     }
