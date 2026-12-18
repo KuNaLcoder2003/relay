@@ -379,9 +379,9 @@ authRouter.get('/me', authMiddleware, async (req: express.Request, res: express.
             return
         }
 
-        const user = await getUserById(userId);
+        const details = await getUserById(userId);
 
-        if (!user) {
+        if (!details) {
             res.status(404).json({
                 message: "User not found",
                 valid: false,
@@ -391,7 +391,9 @@ authRouter.get('/me', authMiddleware, async (req: express.Request, res: express.
         }
 
         res.status(200).json({
-            user,
+            user: details.user,
+            organizations: details.orgs,
+            teams: details.teams,
             valid: true,
         })
     } catch (error) {
