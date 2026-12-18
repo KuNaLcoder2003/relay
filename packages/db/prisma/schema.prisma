@@ -28,6 +28,11 @@ enum OrgRole {
   MEMBER
 }
 
+enum Providers{
+  OPEN_AI
+  ANTHROPIC
+}
+
 model Users {
   id String @id @default(uuid())
   // role Roles
@@ -79,6 +84,7 @@ model Organization {
   members     OrganizationMembers[]
   teams       Teams[]
   invitations Invitations[]
+  keys ProviderKeys[]
 }
 
 model OrganizationMembers {
@@ -105,6 +111,24 @@ model TeamMembers {
   member OrganizationMembers @relation(fields: [memberId, organizationId], references: [id, organizationId] , onDelete: Cascade)
 
   @@id([teamId, memberId])
+}
+
+model ProviderKeys {
+  id String @id @default(cuid())
+  organizationId String
+  provider Providers
+  encryptedKey String
+  iv String
+  authTag String
+  last4 String
+  salt String
+  keyVersion  Int @default(1)
+  createdAt DateTime
+  updatedAt DateTime
+  revokedAt DateTime? 
+  status Boolean @default(false)
+  organization Organization @relation(fields: [organizationId] , references: [id] , onDelete:  Cascade)
+  @@unique([provider , encryptedKey])
 }
 
 model Sessions {
