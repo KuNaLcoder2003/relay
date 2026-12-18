@@ -228,4 +228,5 @@ teamRouter.post('/acceptInvite/:teamId', async (req: express.Request, res: expre
 })
 
 
+
 export default teamRouter;
