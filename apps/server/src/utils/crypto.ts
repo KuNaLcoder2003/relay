@@ -9,7 +9,7 @@ async function generateCipherKey(password: string, salt: string, bytes: number):
 }
 
 async function generateInitializationVector(): Promise<Uint8Array> {
-    return (await randomFillAsync(new Uint8Array(12))) as Uint8Array // generating the IV , that perfroms the Round 0 with the state matrix
+    return (await randomFillAsync(new Uint8Array(12))) as Uint8Array
 }
 
 export async function encrypt(text: string, password: string, salt: string, bytes: number) {
@@ -45,4 +45,18 @@ export async function decrypt(encryptedText: string, iv: Uint8Array, salt: strin
         return { error: "Something went wrong", decrypted: null }
     }
 }
+
+export function generateRandomByte() {
+    const randomBytes = crypto.randomBytes(32).toString("base64url")
+    return randomBytes;
+}
+
+export function generateKey(prefix: string = 'relay_live_') {
+    const secretPart = generateRandomByte() // generating the random secret key
+    const rawKey = `${prefix}${secretPart}` // this is the raw key , for showing the user only once
+    const keyHash = crypto.createHash("sha256").update(rawKey).digest("hex") // hashing the generated key , for storing in db
+    const last4 = secretPart.slice(-4, -2) + secretPart[secretPart.length - 1] // last 4 chars of key
+    return { rawKey, keyHash, last4, prefix }
+}
+
 
