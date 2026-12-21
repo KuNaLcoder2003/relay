@@ -53,6 +53,7 @@ model Teams {
   organization   Organization  @relation(fields: [organizationId], references: [id])
   members        TeamMembers[]
   invitations    Invitations[]
+  key RelayTeamKeys?
   verified       Boolean @default(false)
   @@unique([id, organizationId])
 }
@@ -142,4 +143,20 @@ model Sessions {
   startedAt DateTime @default(now())
   createdAt DateTime 
   @@index([userId])
+}
+
+
+model RelayTeamKeys {
+  id  String @id @default(cuid())
+  name String
+  teamId String @unique
+  lastKeyHash String?
+  keyHash String @unique
+  prefix String
+  last4 String
+  revokedAt DateTime?
+  createdAt DateTime
+  team Teams @relation(fields: [teamId] , references: [id])
+  @@index([keyHash])
+  @@index([teamId])
 }
