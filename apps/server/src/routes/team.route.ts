@@ -1,12 +1,13 @@
 import express from "express"
-import bcrypt, { compareSync } from "bcrypt"
-import dotenv from "dotenv"
-import { getRedisClient } from "@repo/redis"
 import { authMiddleware } from "../middlewares/authMiddleware"
 import prisma from "@repo/db"
 import { roleMiddleware } from "../middlewares/roleMiddleware"
-import { sendBulkInvite } from "../services/teams/team.service"
+import { addRelayKeys, getRelayKey, getTeamDetails, sendBulkInvite } from "../services/teams/team.service"
 import crypto from "node:crypto"
+import { generateKey } from "../utils/crypto"
+import { relayKeyMiddleWare } from "../middlewares/relayKeyMiddleware"
+
+
 
 const acceptInvitePage = (nonce: string) => `<!DOCTYPE html>
 <html lang="en">
@@ -144,8 +145,6 @@ teamRouter.post('/createInviteLink/:organizationId/:teamId', authMiddleware, rol
         })
     }
 })
-
-teamRouter.get('/acceptInvite/:teamId', showConfirmPage)
 teamRouter.post('/acceptInvite/:teamId', async (req: express.Request, res: express.Response) => {
     try {
         const { teamId } = req.params;
@@ -226,7 +225,79 @@ teamRouter.post('/acceptInvite/:teamId', async (req: express.Request, res: expre
         })
     }
 })
+teamRouter.post('/generateRealayKey/:teamId/:organizationId', authMiddleware, roleMiddleware, async (req: express.Request, res: express.Response) => {
+    try {
+        const teamId = req.params.teamId as string;
+        const keyName = req.body.keyName as string;
+        if (!teamId) {
+            res.status(400).json({
+                message: "Bad request",
+                valid: false
+            })
+            return
+        }
+        const { team, message } = await getTeamDetails(teamId)
+        if (!team) {
+            res.status(403).json({
+                message: message,
+                valid: false
+            })
+            return
+        }
+        const { id, organizationId, teamName } = team;
+        // generate a key , and hash it and then save it in db
+        const { rawKey, keyHash, last4, prefix } = generateKey("relay_test_");
 
+        const { key, _message } = await addRelayKeys(keyHash, prefix, last4, id, keyName)
+
+        if (!key) {
+            res.status(403).json({
+                message: _message,
+                valid: false
+            })
+            return
+        }
+        res.status(200).json({
+            message: _message,
+            valid: true,
+            last4,
+            rawKey,
+            prefix
+        })
+
+    } catch (error) {
+        console.log(error)
+        res.status(500).json({
+            message: "Something went wrong",
+            valid: false
+        })
+    }
+})
+teamRouter.get('/acceptInvite/:teamId', showConfirmPage)
+
+teamRouter.post('/relayKey/:teamId', authMiddleware, relayKeyMiddleWare, async (req: express.Request, res: express.Response) => {
+    try {
+        const keyId = req.keyId as string
+        if (!keyId) {
+            res.status(401).json({
+                message: "Key id missing",
+                valid: false
+            })
+            return
+        }
+        const key = await getRelayKey(keyId)
+        res.status(200).json({
+            key,
+            valid: true
+        })
+
+    } catch (error) {
+        console.log(error)
+        res.status(500).json({
+            message: "Something went wrong"
+        })
+    }
+})
 
 
 export default teamRouter;

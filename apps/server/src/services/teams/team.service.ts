@@ -8,17 +8,17 @@ dotenv.config();
 const JWT_SECRET = process.env.JWT_SECRET as string;
 
 export const teamInviteEmail = ({ teamName, teamId, orgName, ownerName, token }: TeamInvite) => {
-    const url = `http://localhost:3000/api/v1/team/acceptInvite/${encodeURIComponent(teamId)}?t=${encodeURIComponent(token)}`;
+  const url = `http://localhost:3000/api/v1/team/acceptInvite/${encodeURIComponent(teamId)}?t=${encodeURIComponent(token)}`;
 
-    const team = escapeHtml(teamName);
-    const org = escapeHtml(orgName);
-    const owner = escapeHtml(ownerName);
-    const id = escapeHtml(teamId);
+  const team = escapeHtml(teamName);
+  const org = escapeHtml(orgName);
+  const owner = escapeHtml(ownerName);
+  const id = escapeHtml(teamId);
 
-    return {
-        subject: `${ownerName} invited you to join ${teamName} on Relay`,
+  return {
+    subject: `${ownerName} invited you to join ${teamName} on Relay`,
 
-        text: `Hello,
+    text: `Hello,
 
 ${ownerName} has invited you to join the team ${teamName} at ${orgName}.
 
@@ -34,7 +34,7 @@ If you weren't expecting this invitation, you can ignore this email.
 
 -Team Relay`,
 
-        html: `
+    html: `
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -104,98 +104,152 @@ If you weren't expecting this invitation, you can ignore this email.
   </table>
 </body>
 </html>`,
-    };
+  };
 };
 
 export const createNewTeam = async (organizationId: string, teamName: string) => {
-    try {
-        const newTeam = await prisma.$transaction(async (tx) => {
-            const team = await tx.teams.create({
-                data: {
-                    organizationId: organizationId,
-                    teamName: teamName,
-                    verified: false
-                }
-            })
-            return team;
-        }, { maxWait: 5000, timeout: 10000 })
-        if (!newTeam) return { team: null, message: "Unable to create team" }
-        return { team: newTeam }
-    } catch (error: any) {
-        console.log(error)
-        return {
-            team: null,
-            message: error.message || "Something went wrong"
+  try {
+    const newTeam = await prisma.$transaction(async (tx) => {
+      const team = await tx.teams.create({
+        data: {
+          organizationId: organizationId,
+          teamName: teamName,
+          verified: false
         }
+      })
+      return team;
+    }, { maxWait: 5000, timeout: 10000 })
+    if (!newTeam) return { team: null, message: "Unable to create team" }
+    return { team: newTeam }
+  } catch (error: any) {
+    console.log(error)
+    return {
+      team: null,
+      message: error.message || "Something went wrong"
     }
+  }
 }
 
 const createInvite = async (teamId: string, email: string, organizationId: string) => {
-    const token = crypto.randomBytes(32).toString("hex"); // goes in the email
-    const tokenHash = crypto.createHash("sha256").update(token).digest("hex"); // goes in the DB
-    return {
-        data: await prisma.invitations.create({
-            data: {
-                teamId: teamId,
-                email: email,
-                expiresAt: new Date(Date.now() + 15 * 60 * 1000),
-                organizationId: organizationId,
-                tokenHash: tokenHash,
-                role: "MEMBER"
-            }
-        }),
-        token: token
-    }
+  const token = crypto.randomBytes(32).toString("hex"); // goes in the email
+  const tokenHash = crypto.createHash("sha256").update(token).digest("hex"); // goes in the DB
+  return {
+    data: await prisma.invitations.create({
+      data: {
+        teamId: teamId,
+        email: email,
+        expiresAt: new Date(Date.now() + 15 * 60 * 1000),
+        organizationId: organizationId,
+        tokenHash: tokenHash,
+        role: "MEMBER"
+      }
+    }),
+    token: token
+  }
 }
 
 const escapeHtml = (s: string) =>
-    s.replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+  s.replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 
 type TeamInvite = {
-    teamName: string;
-    teamId: string;
-    orgName: string;
-    ownerName: string;
-    token: string;
+  teamName: string;
+  teamId: string;
+  orgName: string;
+  ownerName: string;
+  token: string;
 };
 
 export const sendBulkInvite = async (teamId: string, emails: string[], organizationId: string, teamName: string, ownerName: string, orgName: string) => {
-    try {
-        const result = await Promise.allSettled(emails.map(async (email) => {
-            const res = await createInvite(teamId, email, organizationId)
-            return res
-        }))
+  try {
+    const result = await Promise.allSettled(emails.map(async (email) => {
+      const res = await createInvite(teamId, email, organizationId)
+      return res
+    }))
 
-        const prob = emails.map((email, index) => {
-            if (result[index]?.status == "rejected") {
-                return email
-            }
-        })
-        const success = result.filter(inv => inv.status == "fulfilled").map((obj) => obj.value);
-        // send email => put out email job on redis queue and then a mail service pics it up from there and sends the invite
+    const prob = emails.map((email, index) => {
+      if (result[index]?.status == "rejected") {
+        return email
+      }
+    })
+    const success = result.filter(inv => inv.status == "fulfilled").map((obj) => obj.value);
+    // send email => put out email job on redis queue and then a mail service pics it up from there and sends the invite
 
-        const res = await Promise.all(success.map(async (obj) => {
-            const { subject, text, html } = teamInviteEmail({ teamName, teamId, orgName, ownerName, token: obj.token })
-            return await sendEmail((obj.data).email, subject + teamName, text, html)
-        }))
-        return {
-            sent: success,
-            unsent: prob
+    const res = await Promise.all(success.map(async (obj) => {
+      const { subject, text, html } = teamInviteEmail({ teamName, teamId, orgName, ownerName, token: obj.token })
+      return await sendEmail((obj.data).email, subject + teamName, text, html)
+    }))
+    return {
+      sent: success,
+      unsent: prob
+    }
+  } catch (error) {
+    console.log(error)
+  }
+}
+
+export const getTeamDetails = async (teamId: string) => {
+  try {
+    const team = await prisma.teams.findUnique({
+      where: {
+        id: teamId
+      },
+      select: {
+        id: true,
+        organizationId: true,
+        teamName: true
+      }
+    })
+    if (!team) return { team: null, message: "Team not found" }
+    return { team }
+  } catch (error) {
+    console.log(error)
+    return { team: null, message: "Something went wrong" }
+  }
+}
+
+export const addRelayKeys = async (keyHash: string, preFix: string, last4: string, teamId: string, keyName: string) => {
+  try {
+    const response = await prisma.$transaction(async (tx) => {
+      const key = await tx.relayTeamKeys.create({
+        data: {
+          teamId: teamId,
+          keyHash: keyHash,
+          prefix: preFix,
+          last4: last4,
+          createdAt: new Date(),
+          name: keyName
+        },
+        select: {
+          id: true,
+          last4: true,
+          prefix: true
         }
-    } catch (error) {
-        console.log(error)
-    }
+      })
+      return key;
+    }, { maxWait: 5000, timeout: 5000 })
+    if (!response) return { key: null, _message: "Unable to generate key" }
+    return { key: response, _message: "Key created, please save it. As the key will only be shown once" }
+  } catch (error) {
+    console.log(error)
+    return { key: null, _message: "Something went wrong" }
+  }
 }
 
-
-
-export const acceptInvite = async (tokenHash: string, email: string) => {
-    try {
-
-    } catch (error) {
-
-    }
+export const getRelayKey = async (keyId: string) => {
+  try {
+    const key = await prisma.relayTeamKeys.findUnique({
+      where: {
+        id: keyId
+      }
+    })
+    if (!key) return { key, _message: "Key not found" }
+    return { key, _message: "Key created, please save it. As the key will only be shown once" }
+  } catch (error) {
+    console.log(error)
+    return { key: null, _message: "Something went wrong" }
+  }
 }
+
