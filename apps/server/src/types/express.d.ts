@@ -6,7 +6,9 @@ declare global {
             userId?: string;
             sessionId?: string;
             role?: "OWNER" | "TEAM_MEMBER",
-            email: string?
+            email?: string,
+            keyId?: string,
+            teamId?: string
         }
     }
 }
