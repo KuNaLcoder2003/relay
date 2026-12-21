@@ -6,6 +6,7 @@ export async function roleMiddleware(req: express.Request, res: express.Response
         const userId = req.userId as string;
         const orgId = req.params.organizationId as string
         if (!userId || !orgId) {
+            console.log('YPOOPP')
             res.status(403).json({
                 message: "Invalid request",
                 valid: false
