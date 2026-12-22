@@ -2,7 +2,7 @@ import express from "express"
 import { relayKeyMiddleWare } from "../middlewares/relayKeyMiddleware"
 import prisma from "@repo/db"
 import { decrypt } from "../utils/crypto"
-import { getAnthropicClient, sendMessage } from "../lib/anthropic"
+import { getAnthropicClient, sendMessage, stremMessages } from "../lib/anthropic"
 import { upload } from "../utils/multer"
 
 const chatsRouter = express.Router()
@@ -82,14 +82,7 @@ chatsRouter.post('/completions', upload.single("file"), relayKeyMiddleWare, asyn
             return
         }
         const anthropicClient = getAnthropicClient(decrypted)
-        const { response, outputTokens } = await sendMessage(anthropicClient, prompt, base64File)
-        console.log(response)
-        console.log(outputTokens)
-        res.status(200).json({
-            response,
-            valid: true,
-            tokens: outputTokens
-        })
+        await stremMessages(anthropicClient, prompt, teamId, org.organizationId, res, req, base64File)
     } catch (error) {
         console.log(error)
         res.status(500).json({
