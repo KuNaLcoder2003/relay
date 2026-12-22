@@ -19,6 +19,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
     "@repo/db": "*",
+    "@repo/mongoose": "*",
     "@repo/redis": "*",
     "@repo/types": "*",
     "@types/bcrypt": "^6.0.0",
