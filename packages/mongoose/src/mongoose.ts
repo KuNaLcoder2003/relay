@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import dotenv from "dotenv"
 dotenv.config()
 const CONNECTION_URL = process.env.MONGO_URL as string;
-mongoose.connect(CONNECTION_URL).then(() => console.log('Connected!'));
+mongoose.connect(CONNECTION_URL!).then(() => console.log('Connected!'));
 
 const schema = mongoose.Schema
 const ObjectId = schema.ObjectId;
@@ -35,6 +35,11 @@ const logs = new schema({
         provider: {
             type: String
         }
+    },
+    metaData: {
+        iv: String,
+        salt: String,
+        authTag: String,
     }
 })
 

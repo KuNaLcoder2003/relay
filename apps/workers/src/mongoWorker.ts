@@ -14,12 +14,20 @@ export type dataType = {
         outputTokens: string,
         provider: string
         timeStamps: Date,
+    },
+    metaData: {
+        iv: string,
+        authTag: string,
+        salt: string
     }
 }
+
+
 const createLog = async (data: dataType) => {
+
     try {
         const newLog = new LogsTable({
-            ...data
+            ...data,
         })
         if (!newLog) {
             // write to error queue
@@ -33,6 +41,7 @@ const createLog = async (data: dataType) => {
         await rediClient.lPush("error", JSON.stringify({ data, error: error }))
     }
 }
+
 
 async function getAnalyticsData() {
     const data = await rediClient.brPop("analytics", 0)
