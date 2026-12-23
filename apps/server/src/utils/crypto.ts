@@ -16,7 +16,7 @@ export async function encrypt(text: string, password: string, salt: string, byte
     try {
         const cipherKey = await generateCipherKey(password, salt, bytes)
         const iv = await generateInitializationVector()
-        if (!iv || !cipherKey) return { error: "Unable to add key", encryptedText: null, iv: null, salt: null, authTagg: null }
+        if (!iv || !cipherKey) return { error: "Unable to add key", encryptedText: null, iv: null, salt: null, authTag: null }
         const cipher = crypto.createCipheriv("aes-256-gcm", cipherKey, iv);
         let encrypted = cipher.update(text, "utf-8", "hex")
         encrypted += cipher.final("hex")
