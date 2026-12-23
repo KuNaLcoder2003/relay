@@ -1,11 +1,16 @@
 import Anthropic from "@anthropic-ai/sdk";
-import type { Base64PDFSource } from "@anthropic-ai/sdk/resources";
-import fs from "node:fs"
 import express from "express";
 import { getRedisClient } from "@repo/redis";
-import { error } from "node:console";
+import { encrypt } from "../utils/crypto";
+import dotenv from "dotenv"
+
+dotenv.config()
+
+const LOGS_ENCRYPTION_PASSWORD = process.env.LOG_ENCRYPT_PASSWORD!;
 
 const redisClient = await getRedisClient();
+
+
 
 export function getAnthropicClient(apiKey: string): Anthropic {
     const client = new Anthropic({
@@ -48,8 +53,7 @@ export const sendMessage = async (client: Anthropic, text: string, file?: string
     return { response: response.content, outputTokens: response.usage.output_tokens }
 }
 
-export const stremMessages = async (client: Anthropic, text: string, teamId: string, orgId: string, res: express.Response, req: express.Request, file?: string) => {
-    let log = null;
+export const streamMessages = async (client: Anthropic, text: string, teamId: string, orgId: string, res: express.Response, req: express.Request, file?: string) => {
     let content: string | Array<Anthropic.ContentBlockParam> | null = null
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');
@@ -103,24 +107,26 @@ export const stremMessages = async (client: Anthropic, text: string, teamId: str
     console.log(orgId)
 
     stream.on("finalMessage", async (message) => {
-
-        console.log(message.usage.output_tokens)
-
         // encrypt the message and write to redis queue => picked by the worker that writes to mongo
-
-
-
-        await redisClient.lPush("analytics", JSON.stringify({
-            teamId: teamId,
+        const encrypted = await encrypt(JSON.stringify({ prompt: text, response: message.content.toString() }), LOGS_ENCRYPTION_PASSWORD, "SALT", 32);
+        const payLoad = {
+            teamId,
             organizationId: orgId,
             data: {
                 outputTokens: `${message.usage.output_tokens}`,
                 inputTokens: `${message.usage.input_tokens}`,
-                encryptedResponse: JSON.stringify(message.content),
+                encryptedResponse: encrypted.encryptedText,
                 encryptedPrompt: text,
                 timeStamps: new Date(),
+            },
+            metaData: {
+                iv: JSON.stringify(encrypted.iv),
+                authTage: JSON.stringify(encrypted.authTag),
+                salt: encrypted.salt
             }
-        }))
+
+        }
+        await redisClient.lPush("analytics", JSON.stringify(payLoad))
 
     })
     res.end()
