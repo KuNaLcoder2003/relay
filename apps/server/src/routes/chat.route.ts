@@ -2,10 +2,14 @@ import express from "express"
 import { relayKeyMiddleWare } from "../middlewares/relayKeyMiddleware"
 import prisma from "@repo/db"
 import { decrypt } from "../utils/crypto"
-import { getAnthropicClient, sendMessage, stremMessages } from "../lib/anthropic"
+import { getAnthropicClient, sendMessage, streamMessages } from "../lib/anthropic"
 import { upload } from "../utils/multer"
-
+import dotenv from "dotenv"
+dotenv.config()
 const chatsRouter = express.Router()
+
+
+const ORGANIZATION_KEY_PASS = process.env.ORGANIZATION_KEY_PASSWORD!
 
 
 
@@ -14,7 +18,6 @@ chatsRouter.post('/completions', upload.single("file"), relayKeyMiddleWare, asyn
         const prompt = req.body.content as string
         const file = req.file as Express.Multer.File
         const base64File = file.buffer.toString("base64")
-        const fileType = file.mimetype
         if (!prompt) {
             res.status(400).json({
                 message: "Bad request",
@@ -73,7 +76,7 @@ chatsRouter.post('/completions', upload.single("file"), relayKeyMiddleWare, asyn
         const parsedAuthTag = JSON.parse(orgKey.authTag) as { type: "Buffer"; data: number[] };
         const authTag = Buffer.from(parsedAuthTag.data);
 
-        const { decrypted, error } = await decrypt(orgKey.encryptedKey, iv, salt, 32, authTag, "kunalSInghFromRelay")
+        const { decrypted, error } = await decrypt(orgKey.encryptedKey, iv, salt, 32, authTag, ORGANIZATION_KEY_PASS)
         if (!decrypted) {
             res.status(403).json({
                 message: error,
@@ -82,7 +85,7 @@ chatsRouter.post('/completions', upload.single("file"), relayKeyMiddleWare, asyn
             return
         }
         const anthropicClient = getAnthropicClient(decrypted)
-        await stremMessages(anthropicClient, prompt, teamId, org.organizationId, res, req, base64File)
+        await streamMessages(anthropicClient, prompt, teamId, org.organizationId, res, req, base64File)
     } catch (error) {
         console.log(error)
         res.status(500).json({
