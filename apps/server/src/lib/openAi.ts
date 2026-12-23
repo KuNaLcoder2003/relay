@@ -82,7 +82,8 @@ export async function streamOpenAIMessages(client: OpenAI, prompt: string, teamI
                 outputTokens: ev.response.usage?.output_tokens,
                 encryptedResponse: encrypted.encryptedText,
                 encryptedPrompt: prompt,
-                timeStamps: new Date()
+                timeStamps: new Date(),
+                provider: "OPENAI"
             },
             metaData: {
                 iv: JSON.stringify(encrypted.iv),
