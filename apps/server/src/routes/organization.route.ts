@@ -1,14 +1,10 @@
 import express from "express"
-import bcrypt, { compareSync } from "bcrypt"
+import bcrypt from "bcrypt"
 import dotenv from "dotenv"
 import { getRedisClient } from "@repo/redis"
 import { authMiddleware } from "../middlewares/authMiddleware"
 import prisma from "@repo/db"
-import crypto from "node:crypto"
-
-
 dotenv.config()
-
 import { sendEmail } from "../lib/mail"
 import { verifyOtp } from "../services/otpVerification"
 import { roleMiddleware } from "../middlewares/roleMiddleware"
@@ -19,6 +15,7 @@ import { decrypt } from "../utils/crypto"
 
 const organizationRouter = express.Router()
 const JWT_SECRET = process.env.JWT_SECRET as string || "kunaldis092ue8012we"
+const ORGANIZATION_KEY_PASS = process.env.ORGANIZATION_KEY_PASSWORD!
 
 const redisClient = await getRedisClient()
 
@@ -347,7 +344,7 @@ organizationRouter.post('/addProviderKey/:organizationId', authMiddleware, roleM
             })
             return
         }
-        const response = await createProviderKey(orgId, "kunalSInghFromRelay", "SALTT", 32, userkey, provider)
+        const response = await createProviderKey(orgId, ORGANIZATION_KEY_PASS, "SALTT", 32, userkey, provider)
         if (!response.key) {
             res.status(403).json({
                 message: response.message ?? "Something went wrong",
@@ -454,7 +451,7 @@ organizationRouter.get("/providerKey/:organizationId", authMiddleware, roleMiddl
         const parsedAuthTag = JSON.parse(providerKey.authTag) as { type: "Buffer"; data: number[] };
         const authTag = Buffer.from(parsedAuthTag.data);
         const encryptedKey = providerKey.encryptedKey;
-        const response = await decrypt(encryptedKey, iv, salt, 32, authTag, "kunalSInghFromRelay")
+        const response = await decrypt(encryptedKey, iv, salt, 32, authTag, ORGANIZATION_KEY_PASS)
         if (!response.decrypted) {
             res.status(403).json({
                 message: response.error,
